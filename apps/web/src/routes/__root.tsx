@@ -1,9 +1,10 @@
 import {
+  HeadContent,
   Outlet,
+  Scripts,
   ScrollRestoration,
   createRootRoute,
 } from "@tanstack/react-router";
-import { Meta, Scripts } from "@tanstack/react-start";
 import type { ReactNode } from "react";
 import { ConvexClientProvider } from "~/lib/convex";
 import "~/styles/globals.css";
@@ -33,7 +34,7 @@ function RootDocument({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
       <head>
-        <Meta />
+        <HeadContent />
       </head>
       <body>
         {children}

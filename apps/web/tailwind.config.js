@@ -1,9 +1,19 @@
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ["./src/**/*.{js,ts,jsx,tsx}"],
+  darkMode: "class",
   theme: {
     extend: {
       colors: {
+        border: "hsl(var(--border))",
+        input: "hsl(var(--input))",
+        ring: "hsl(var(--ring))",
+        background: "hsl(var(--background))",
+        foreground: "hsl(var(--foreground))",
+        muted: {
+          DEFAULT: "hsl(var(--muted))",
+          foreground: "hsl(var(--muted-foreground))",
+        },
         primary: {
           50: "#f0f9ff",
           100: "#e0f2fe",
@@ -17,6 +27,9 @@ export default {
           900: "#0c4a6e",
           950: "#082f49",
         },
+      },
+      borderColor: {
+        DEFAULT: "hsl(var(--border))",
       },
     },
   },

@@ -1,0 +1,44 @@
+# Local agent preferences (personal overrides)
+AGENTS.override.md
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+.vinxi/
+.output/
+
+# Docker volumes
+pgdata/
+
+# Test artifacts
+test-results/
+playwright-report/
+coverage/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Convex
+.convex/
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# TypeScript
+*.tsbuildinfo

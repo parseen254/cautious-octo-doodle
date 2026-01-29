@@ -1,0 +1,6 @@
+{
+  "node": {
+    "bundle": true,
+    "externalPackages": []
+  }
+}

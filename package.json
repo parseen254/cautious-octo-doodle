@@ -1,0 +1,34 @@
+{
+  "name": "tanstack-convex-chat",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently \"pnpm docker:up\" \"pnpm --filter web dev\"",
+    "dev:app": "pnpm --filter web dev",
+    "build": "pnpm -r run build",
+    "lint": "pnpm -r run lint",
+    "typecheck": "pnpm --filter web exec tsc --noEmit",
+    "test": "pnpm --filter web test",
+    "test:once": "pnpm --filter web test:once",
+    "test:e2e": "pnpm --filter web exec playwright test",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down",
+    "docker:logs": "docker compose logs -f",
+    "docker:reset": "docker compose down -v && docker compose up -d",
+    "convex:dev": "pnpm --filter web exec convex dev",
+    "convex:deploy": "pnpm --filter web exec convex deploy",
+    "setup": "bash scripts/setup.sh",
+    "convex:init": "bash scripts/convex-init.sh",
+    "seed": "bash scripts/seed-db.sh"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.48.0",
+    "concurrently": "^9.0.0",
+    "typescript": "^5.7.0"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  },
+  "packageManager": "pnpm@9.15.0"
+}

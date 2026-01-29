@@ -1,0 +1,30 @@
+# Local Agent Preferences
+# Copy to AGENTS.override.md and customize. This file is gitignored.
+
+## Approval Preferences
+# Override ownership boundaries for your workflow
+- May modify without asking: `schema.ts` (I review all PRs anyway)
+- Always ask before: running `docker compose down -v`
+
+## Testing Preferences
+- Run tests automatically after every file change: false
+- Verbose test output: true
+- Skip E2E for minor changes: true
+
+## Communication Style
+- Explain reasoning before making changes: true
+- Ask clarifying questions vs. make assumptions: ask
+- Maximum response length: concise (no essays)
+
+## Git Preferences
+- Auto-commit after completing tasks: false
+- Branch naming: feature/<ticket>-<description>
+- Always rebase before PR: true
+
+## Environment
+- Local Convex URL: http://localhost:3210
+- Prefer cloud Convex for quick iterations: false
+
+## Personal Notes
+# Add any project-specific context here
+# Example: "The chat feature is the priority this sprint"

@@ -29,7 +29,7 @@ services:
     environment:
       - CONVEX_CLOUD_ORIGIN=http://127.0.0.1:3210
       - CONVEX_SITE_ORIGIN=http://127.0.0.1:3211
-      - POSTGRES_URL=postgresql://postgres:postgres@postgres:5432/convex_self_hosted
+      - POSTGRES_URL=postgresql://postgres:postgres@postgres:5432
       - DO_NOT_REQUIRE_SSL=1
     depends_on:
       postgres:

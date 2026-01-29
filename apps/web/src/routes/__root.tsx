@@ -3,7 +3,7 @@ import {
   ScrollRestoration,
   createRootRoute,
 } from "@tanstack/react-router";
-import { Meta, Scripts } from "@tanstack/start";
+import { Meta, Scripts } from "@tanstack/react-start";
 import type { ReactNode } from "react";
 import { ConvexClientProvider } from "~/lib/convex";
 import "~/styles/globals.css";

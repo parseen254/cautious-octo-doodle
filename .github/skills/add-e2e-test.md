@@ -3,6 +3,9 @@
 ## When to Use
 Adding Playwright end-to-end tests for a feature.
 
+## Prerequisites
+The full stack must be running: `pnpm dev` or `pnpm dev:app` (if Docker is already up).
+
 ## Steps
 
 ### 1. Identify Test Scope
@@ -10,30 +13,32 @@ Answer these questions:
 - What user flow are we testing?
 - What are the success criteria?
 - What edge cases should be covered?
+- Does this flow require authentication?
 
 ### 2. Create/Update Spec File
-Add to `e2e/feature.spec.ts`:
+Add to `apps/web/e2e/<feature>.spec.ts`:
+
 ```typescript
 import { test, expect } from '@playwright/test'
 
 test.describe('Feature Name', () => {
   test('should do expected behavior', async ({ page }) => {
-    // Arrange - Set up the test state
+    // Arrange — set up the test state
     await page.goto('/route')
-    
-    // Act - Perform the user action
+
+    // Act — perform the user action
     await page.getByRole('button', { name: 'Action' }).click()
-    
-    // Assert - Verify the expected outcome
+
+    // Assert — verify the expected outcome
     await expect(page.getByText('Expected Result')).toBeVisible()
   })
-  
+
   test('should handle error case', async ({ page }) => {
     await page.goto('/route')
-    
+
     // Trigger error condition
     await page.getByRole('button', { name: 'Invalid Action' }).click()
-    
+
     // Verify error message
     await expect(page.getByRole('alert')).toContainText('Error message')
   })
@@ -41,17 +46,23 @@ test.describe('Feature Name', () => {
 ```
 
 ### 3. Handle Authentication (if needed)
+Create unique users per test run to avoid conflicts:
+
 ```typescript
 test.describe('Authenticated Feature', () => {
+  let email: string
+
   test.beforeEach(async ({ page }) => {
-    // Login via UI
-    await page.goto('/auth/login')
-    await page.fill('[name="email"]', `test-${Date.now()}@example.com`)
-    await page.fill('[name="password"]', 'testpassword123')
-    await page.click('button[type="submit"]')
-    await page.waitForURL('/dashboard')
+    // Sign up a unique user per test run
+    email = `test-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`
+    await page.goto('/auth/signup')
+    await page.getByLabel('Name').fill('Test User')
+    await page.getByLabel('Email').fill(email)
+    await page.getByLabel('Password').fill('TestPassword123!')
+    await page.getByRole('button', { name: 'Sign Up' }).click()
+    await page.waitForURL('/chat')  // or wherever signup redirects
   })
-  
+
   test('authenticated user can access feature', async ({ page }) => {
     await page.goto('/protected-route')
     await expect(page.getByText('Protected Content')).toBeVisible()
@@ -60,25 +71,26 @@ test.describe('Authenticated Feature', () => {
 ```
 
 ### 4. Add Page Object (for complex pages)
-Create `e2e/pages/feature.page.ts`:
+Create `apps/web/e2e/pages/<feature>.page.ts`:
+
 ```typescript
-import { Page, Locator } from '@playwright/test'
+import { type Page, type Locator } from '@playwright/test'
 
 export class FeaturePage {
   readonly page: Page
   readonly submitButton: Locator
   readonly inputField: Locator
-  
+
   constructor(page: Page) {
     this.page = page
     this.submitButton = page.getByRole('button', { name: 'Submit' })
     this.inputField = page.getByLabel('Input')
   }
-  
+
   async goto() {
     await this.page.goto('/feature')
   }
-  
+
   async submitForm(value: string) {
     await this.inputField.fill(value)
     await this.submitButton.click()
@@ -98,7 +110,22 @@ test('using page object', async ({ page }) => {
 })
 ```
 
-### 5. Run Locally
+### 5. Handle Real-time Data (Convex)
+This app uses Convex for real-time subscriptions. Data appears automatically
+after mutations — no page refreshes needed:
+
+```typescript
+test('message appears in real-time', async ({ page }) => {
+  // Send a message
+  await page.getByPlaceholder('Type a message').fill('Hello!')
+  await page.getByRole('button', { name: 'Send' }).click()
+
+  // Message should appear without refresh (Convex subscription)
+  await expect(page.getByText('Hello!')).toBeVisible({ timeout: 10000 })
+})
+```
+
+### 6. Run Locally
 ```bash
 # Run all E2E tests
 pnpm test:e2e
@@ -109,42 +136,48 @@ pnpm test:e2e --grep "Feature Name"
 # Run in headed mode (see browser)
 pnpm test:e2e --headed
 
-# Run with debug mode
+# Run with step-through debugger
 pnpm test:e2e --debug
+
+# Interactive UI mode
+pnpm test:e2e --ui
 ```
 
-### 6. Verify in CI
-Push and check GitHub Actions run passes.
+## Selector Priority (best → worst)
+| Priority | Method | Example | Use When |
+|----------|--------|---------|----------|
+| 1st | `getByRole` | `getByRole('button', { name: 'Submit' })` | Always prefer — most accessible |
+| 2nd | `getByLabel` | `getByLabel('Email')` | Form fields with labels |
+| 3rd | `getByText` | `getByText('Welcome')` | Visible text content |
+| 4th | `getByPlaceholder` | `getByPlaceholder('Search...')` | Inputs without labels |
+| Last | `getByTestId` | `getByTestId('chat-list')` | Only when semantic selectors fail |
 
-## Best Practices
-
-### Selectors (prefer in this order)
-1. `getByRole` - Most accessible and resilient
-2. `getByText` - For visible text
-3. `getByLabel` - For form fields
-4. `getByTestId` - Only when semantic selectors fail
-
-### Assertions
-- Use `toBeVisible()` over `toHaveCount()`
-- Use `waitFor` for async state changes
-- Avoid hard-coded waits (`page.waitForTimeout`)
-
-### Test Data
-- Use unique identifiers: `test-${Date.now()}@example.com`
-- Don't rely on seed data—tests should be independent
-- Clean up created data in `afterEach` when possible
-
-### Screenshots
-Screenshots are captured automatically on failure in CI.
-For debugging, add manual screenshots:
+## Assertion Patterns
 ```typescript
-await page.screenshot({ path: 'debug.png' })
+// ✅ Prefer — auto-waits for condition
+await expect(page.getByText('Success')).toBeVisible()
+await expect(page).toHaveURL(/\/dashboard/)
+await expect(page.getByRole('list')).toContainText('Item')
+
+// ✅ For dynamic content — explicit timeout
+await expect(page.getByText('New message')).toBeVisible({ timeout: 10000 })
+
+// ❌ NEVER use hard-coded waits
+await page.waitForTimeout(2000)  // BAD — flaky and slow
 ```
+
+## Test Data Rules
+- **Unique identifiers**: Always `test-${Date.now()}-<random>@example.com`
+- **Independent tests**: Each test creates its own data — never depend on other tests' state
+- **No hardcoded emails**: Never use `test@example.com` — will collide between test runs
+- **Screenshots**: Captured automatically on failure in CI; add manually for debugging
 
 ## Checklist
-- [ ] Test file created/updated
+- [ ] Test file created/updated in `apps/web/e2e/`
 - [ ] Descriptive test names (reads like a sentence)
-- [ ] Auth handled if needed
+- [ ] Uses `getByRole` / `getByLabel` selectors (not CSS selectors)
+- [ ] Authentication handled with unique user per test run
+- [ ] No `waitForTimeout` — uses proper assertions
 - [ ] Page objects created for complex pages
 - [ ] Passes locally: `pnpm test:e2e --grep "test name"`
-- [ ] Passes in CI
+- [ ] Handles real-time Convex updates appropriately

@@ -29,7 +29,7 @@ export function ChatSidebar({
 
   if (!chats) {
     return (
-      <div className={cn("bg-card flex flex-col", className)}>
+      <aside className={cn("bg-card flex flex-col", className)}>
         <div className="p-4 border-b">
           <div className="h-10 bg-muted rounded-full animate-pulse" />
         </div>
@@ -44,12 +44,12 @@ export function ChatSidebar({
             </div>
           ))}
         </div>
-      </div>
+      </aside>
     );
   }
 
   return (
-    <div className={cn("bg-card flex flex-col", className)}>
+    <aside className={cn("bg-card flex flex-col", className)}>
       {/* Header with search */}
       <div className="p-4 border-b space-y-3">
         <div className="flex items-center justify-between">
@@ -183,7 +183,7 @@ export function ChatSidebar({
           onSelectChat(chatId);
         }}
       />
-    </div>
+    </aside>
   );
 }
 

@@ -27,7 +27,7 @@ function GoodbyePage() {
         <div className="space-y-2">
           <h1 className="text-2xl font-bold">Account Deleted</h1>
           <p className="text-muted-foreground">
-            Your account and all associated data have been permanently deleted.
+            Your account has been deleted. All associated data has been permanently deleted.
           </p>
         </div>
 

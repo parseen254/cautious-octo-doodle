@@ -78,7 +78,7 @@ function SettingsPage() {
       {/* Header */}
       <header className="border-b bg-card">
         <div className="max-w-4xl mx-auto px-4 py-4 flex items-center gap-4">
-          <Link to="/chat" className="btn-icon">
+          <Link to="/chat" className="btn-icon" aria-label="Back to chat">
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
             </svg>

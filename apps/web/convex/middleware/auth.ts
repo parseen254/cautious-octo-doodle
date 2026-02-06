@@ -4,43 +4,49 @@ import {
   type MutationCtx,
   type QueryCtx,
 } from "../_generated/server";
-import type { UserIdentity } from "convex/server";
-import { v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
+import type { ObjectType, PropertyValidators } from "convex/values";
 
 /**
  * Context with authenticated user
  */
 export type AuthenticatedCtx = {
-  user: UserIdentity;
+  authId: string;
   userId: Id<"users">;
   userDoc: Doc<"users">;
 };
 
 /**
  * Get the current user's identity and database record
+ * Uses ctx.auth.getUserIdentity() which works with:
+ * - Tests: withIdentity({ subject: "auth-id" })
+ * - Production: Better Auth's Convex plugin sets identity.subject from session
  * Returns null if not authenticated
  */
 export async function getAuthenticatedUser(
   ctx: QueryCtx | MutationCtx
 ): Promise<AuthenticatedCtx | null> {
+  // Use standard Convex identity (works with both tests and production)
   const identity = await ctx.auth.getUserIdentity();
   if (!identity) {
     return null;
   }
 
+  // identity.subject is the Better Auth user ID (set by the Convex plugin)
+  const authId = identity.subject;
+
   // Find user in database by auth ID
   const userDoc = await ctx.db
     .query("users")
-    .withIndex("by_authId", (q) => q.eq("authId", identity.subject))
-    .first();
+    .withIndex("by_authId", (q) => q.eq("authId", authId))
+    .unique();
 
   if (!userDoc) {
     return null;
   }
 
   return {
-    user: identity,
+    authId,
     userId: userDoc._id,
     userDoc,
   };
@@ -106,23 +112,20 @@ export async function requireChatAdmin(
  *     handler: async (ctx, args, auth) => { ... }
  *   });
  */
-export function authenticatedMutation<
-  Args extends Record<string, unknown>,
-  Returns,
->({
+export function authenticatedMutation<ArgsValidator extends PropertyValidators, Returns>({
   args,
   handler,
 }: {
-  args: { [K in keyof Args]: any };
+  args: ArgsValidator;
   handler: (
     ctx: MutationCtx,
-    args: Args,
+    args: ObjectType<ArgsValidator>,
     auth: AuthenticatedCtx
   ) => Promise<Returns>;
 }) {
   return mutation({
     args,
-    handler: async (ctx, args: Args) => {
+    handler: async (ctx, args) => {
       const auth = await requireAuth(ctx);
       return handler(ctx, args, auth);
     },
@@ -137,23 +140,20 @@ export function authenticatedMutation<
  *     handler: async (ctx, args, auth) => { ... }
  *   });
  */
-export function authenticatedQuery<
-  Args extends Record<string, unknown>,
-  Returns,
->({
+export function authenticatedQuery<ArgsValidator extends PropertyValidators, Returns>({
   args,
   handler,
 }: {
-  args: { [K in keyof Args]: any };
+  args: ArgsValidator;
   handler: (
     ctx: QueryCtx,
-    args: Args,
+    args: ObjectType<ArgsValidator>,
     auth: AuthenticatedCtx
   ) => Promise<Returns>;
 }) {
   return query({
     args,
-    handler: async (ctx, args: Args) => {
+    handler: async (ctx, args) => {
       const auth = await requireAuth(ctx);
       return handler(ctx, args, auth);
     },

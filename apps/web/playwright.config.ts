@@ -3,6 +3,9 @@ import { defineConfig, devices } from "@playwright/test";
 /**
  * Playwright configuration for E2E tests.
  * See https://playwright.dev/docs/test-configuration.
+ * 
+ * For WSL: Run `npx playwright install chromium` or use system Chrome
+ * with PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH environment variable.
  */
 export default defineConfig({
   testDir: "./e2e",
@@ -26,25 +29,33 @@ export default defineConfig({
     screenshot: "only-on-failure",
   },
 
-  /* Configure projects for major browsers */
+  /* Configure projects - only Chromium for WSL compatibility */
   projects: [
     {
       name: "chromium",
-      use: { ...devices["Desktop Chrome"] },
+      use: { 
+        ...devices["Desktop Chrome"],
+        // Use Windows Chrome if available via environment variable
+        ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH && {
+          launchOptions: {
+            executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,
+          },
+        }),
+      },
     },
-    {
-      name: "firefox",
-      use: { ...devices["Desktop Firefox"] },
-    },
-    {
-      name: "webkit",
-      use: { ...devices["Desktop Safari"] },
-    },
-    /* Test against mobile viewports. */
-    {
-      name: "Mobile Chrome",
-      use: { ...devices["Pixel 5"] },
-    },
+    // Uncomment below for full browser testing (requires system deps)
+    // {
+    //   name: "firefox",
+    //   use: { ...devices["Desktop Firefox"] },
+    // },
+    // {
+    //   name: "webkit",
+    //   use: { ...devices["Desktop Safari"] },
+    // },
+    // {
+    //   name: "Mobile Chrome",
+    //   use: { ...devices["Pixel 5"] },
+    // },
   ],
 
   /* Run your local dev server before starting the tests */

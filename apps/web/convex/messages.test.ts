@@ -4,11 +4,7 @@ import { api } from "./_generated/api";
 import schema from "./schema";
 import { TEST_USERS } from "./testing/fixtures";
 
-import * as chats from "./chats";
-import * as messages from "./messages";
-import * as users from "./users";
-
-const modules = { chats, messages, users };
+const modules = import.meta.glob("./**/*.ts");
 
 describe("Messages", () => {
   describe("send", () => {
@@ -20,18 +16,20 @@ describe("Messages", () => {
         const aliceId = await ctx.db.insert("users", {
           email: TEST_USERS.alice.email,
           name: TEST_USERS.alice.name,
-          betterAuthUserId: TEST_USERS.alice.betterAuthUserId,
+          authId: TEST_USERS.alice.authId,
+          createdAt: TEST_USERS.alice.createdAt,
         });
 
         const bobId = await ctx.db.insert("users", {
           email: TEST_USERS.bob.email,
           name: TEST_USERS.bob.name,
-          betterAuthUserId: TEST_USERS.bob.betterAuthUserId,
+          authId: TEST_USERS.bob.authId,
+          createdAt: TEST_USERS.bob.createdAt,
         });
 
         const chatId = await ctx.db.insert("chats", {
           type: "direct",
-          createdBy: aliceId,
+          createdAt: Date.now(),
         });
 
         await ctx.db.insert("chat_members", {
@@ -53,7 +51,7 @@ describe("Messages", () => {
 
       // Send message
       const messageId = await t
-        .withIdentity({ subject: TEST_USERS.alice.betterAuthUserId })
+        .withIdentity({ subject: TEST_USERS.alice.authId })
         .mutation(api.messages.send, {
           chatId,
           content: "Hello, Bob!",
@@ -78,12 +76,13 @@ describe("Messages", () => {
         const aliceId = await ctx.db.insert("users", {
           email: TEST_USERS.alice.email,
           name: TEST_USERS.alice.name,
-          betterAuthUserId: TEST_USERS.alice.betterAuthUserId,
+          authId: TEST_USERS.alice.authId,
+          createdAt: TEST_USERS.alice.createdAt,
         });
 
         const chatId = await ctx.db.insert("chats", {
           type: "direct",
-          createdBy: aliceId,
+          createdAt: Date.now(),
         });
 
         await ctx.db.insert("chat_members", {
@@ -98,7 +97,7 @@ describe("Messages", () => {
 
       // Send message
       await t
-        .withIdentity({ subject: TEST_USERS.alice.betterAuthUserId })
+        .withIdentity({ subject: TEST_USERS.alice.authId })
         .mutation(api.messages.send, {
           chatId,
           content: "Test message",
@@ -122,12 +121,13 @@ describe("Messages", () => {
         const aliceId = await ctx.db.insert("users", {
           email: TEST_USERS.alice.email,
           name: TEST_USERS.alice.name,
-          betterAuthUserId: TEST_USERS.alice.betterAuthUserId,
+          authId: TEST_USERS.alice.authId,
+          createdAt: TEST_USERS.alice.createdAt,
         });
 
         const chatId = await ctx.db.insert("chats", {
           type: "direct",
-          createdBy: aliceId,
+          createdAt: Date.now(),
         });
 
         await ctx.db.insert("chat_members", {
@@ -139,6 +139,7 @@ describe("Messages", () => {
 
         // Insert messages with different timestamps
         await ctx.db.insert("messages", {
+          contentType: "text",
           chatId,
           senderId: aliceId,
           content: "First message",
@@ -146,6 +147,7 @@ describe("Messages", () => {
         });
 
         await ctx.db.insert("messages", {
+          contentType: "text",
           chatId,
           senderId: aliceId,
           content: "Second message",
@@ -153,6 +155,7 @@ describe("Messages", () => {
         });
 
         await ctx.db.insert("messages", {
+          contentType: "text",
           chatId,
           senderId: aliceId,
           content: "Third message",
@@ -163,13 +166,13 @@ describe("Messages", () => {
       });
 
       // List messages
-      const messages = await t
-        .withIdentity({ subject: TEST_USERS.alice.betterAuthUserId })
+      const result = await t
+        .withIdentity({ subject: TEST_USERS.alice.authId })
         .query(api.messages.list, { chatId });
 
-      expect(messages).toHaveLength(3);
-      expect(messages[0].content).toBe("First message");
-      expect(messages[2].content).toBe("Third message");
+      expect(result.messages).toHaveLength(3);
+      expect(result.messages[0].content).toBe("First message");
+      expect(result.messages[2].content).toBe("Third message");
     });
 
     test("should respect pagination limit", async () => {
@@ -180,12 +183,13 @@ describe("Messages", () => {
         const aliceId = await ctx.db.insert("users", {
           email: TEST_USERS.alice.email,
           name: TEST_USERS.alice.name,
-          betterAuthUserId: TEST_USERS.alice.betterAuthUserId,
+          authId: TEST_USERS.alice.authId,
+          createdAt: TEST_USERS.alice.createdAt,
         });
 
         const chatId = await ctx.db.insert("chats", {
           type: "direct",
-          createdBy: aliceId,
+          createdAt: Date.now(),
         });
 
         await ctx.db.insert("chat_members", {
@@ -198,6 +202,7 @@ describe("Messages", () => {
         // Insert 25 messages
         for (let i = 0; i < 25; i++) {
           await ctx.db.insert("messages", {
+          contentType: "text",
             chatId,
             senderId: aliceId,
             content: `Message ${i}`,
@@ -209,11 +214,11 @@ describe("Messages", () => {
       });
 
       // List messages with limit
-      const messages = await t
-        .withIdentity({ subject: TEST_USERS.alice.betterAuthUserId })
+      const result = await t
+        .withIdentity({ subject: TEST_USERS.alice.authId })
         .query(api.messages.list, { chatId, limit: 10 });
 
-      expect(messages).toHaveLength(10);
+      expect(result.messages).toHaveLength(10);
     });
   });
 
@@ -226,12 +231,13 @@ describe("Messages", () => {
         const aliceId = await ctx.db.insert("users", {
           email: TEST_USERS.alice.email,
           name: TEST_USERS.alice.name,
-          betterAuthUserId: TEST_USERS.alice.betterAuthUserId,
+          authId: TEST_USERS.alice.authId,
+          createdAt: TEST_USERS.alice.createdAt,
         });
 
         const chatId = await ctx.db.insert("chats", {
           type: "direct",
-          createdBy: aliceId,
+          createdAt: Date.now(),
         });
 
         await ctx.db.insert("chat_members", {
@@ -242,6 +248,7 @@ describe("Messages", () => {
         });
 
         const messageId = await ctx.db.insert("messages", {
+          contentType: "text",
           chatId,
           senderId: aliceId,
           content: "Original message",
@@ -253,8 +260,8 @@ describe("Messages", () => {
 
       // Update message
       await t
-        .withIdentity({ subject: TEST_USERS.alice.betterAuthUserId })
-        .mutation(api.messages.update, {
+        .withIdentity({ subject: TEST_USERS.alice.authId })
+        .mutation(api.messages.edit, {
           messageId,
           content: "Updated message",
         });
@@ -265,7 +272,7 @@ describe("Messages", () => {
       });
 
       expect(message?.content).toBe("Updated message");
-      expect(message?.updatedAt).toBeDefined();
+      expect(message?.editedAt).toBeDefined();
     });
 
     test("should not allow updating others' messages", async () => {
@@ -276,18 +283,20 @@ describe("Messages", () => {
         const aliceId = await ctx.db.insert("users", {
           email: TEST_USERS.alice.email,
           name: TEST_USERS.alice.name,
-          betterAuthUserId: TEST_USERS.alice.betterAuthUserId,
+          authId: TEST_USERS.alice.authId,
+          createdAt: TEST_USERS.alice.createdAt,
         });
 
         const bobId = await ctx.db.insert("users", {
           email: TEST_USERS.bob.email,
           name: TEST_USERS.bob.name,
-          betterAuthUserId: TEST_USERS.bob.betterAuthUserId,
+          authId: TEST_USERS.bob.authId,
+          createdAt: TEST_USERS.bob.createdAt,
         });
 
         const chatId = await ctx.db.insert("chats", {
           type: "direct",
-          createdBy: aliceId,
+          createdAt: Date.now(),
         });
 
         await ctx.db.insert("chat_members", {
@@ -306,6 +315,7 @@ describe("Messages", () => {
 
         // Alice's message
         const messageId = await ctx.db.insert("messages", {
+          contentType: "text",
           chatId,
           senderId: aliceId,
           content: "Alice's message",
@@ -318,12 +328,12 @@ describe("Messages", () => {
       // Bob tries to update Alice's message
       await expect(
         t
-          .withIdentity({ subject: TEST_USERS.bob.betterAuthUserId })
-          .mutation(api.messages.update, {
+          .withIdentity({ subject: TEST_USERS.bob.authId })
+          .mutation(api.messages.edit, {
             messageId,
             content: "Hacked!",
           })
-      ).rejects.toThrow("Can only update your own messages");
+      ).rejects.toThrow("You can only edit your own messages");
     });
   });
 
@@ -336,12 +346,13 @@ describe("Messages", () => {
         const aliceId = await ctx.db.insert("users", {
           email: TEST_USERS.alice.email,
           name: TEST_USERS.alice.name,
-          betterAuthUserId: TEST_USERS.alice.betterAuthUserId,
+          authId: TEST_USERS.alice.authId,
+          createdAt: TEST_USERS.alice.createdAt,
         });
 
         const chatId = await ctx.db.insert("chats", {
           type: "direct",
-          createdBy: aliceId,
+          createdAt: Date.now(),
         });
 
         await ctx.db.insert("chat_members", {
@@ -352,6 +363,7 @@ describe("Messages", () => {
         });
 
         const messageId = await ctx.db.insert("messages", {
+          contentType: "text",
           chatId,
           senderId: aliceId,
           content: "To be deleted",
@@ -361,17 +373,18 @@ describe("Messages", () => {
         return { messageId };
       });
 
-      // Delete message
+      // Delete message (soft delete)
       await t
-        .withIdentity({ subject: TEST_USERS.alice.betterAuthUserId })
+        .withIdentity({ subject: TEST_USERS.alice.authId })
         .mutation(api.messages.remove, { messageId });
 
-      // Verify deletion
+      // Verify soft deletion
       const message = await t.run(async (ctx) => {
         return await ctx.db.get(messageId);
       });
 
-      expect(message).toBeNull();
+      expect(message).not.toBeNull();
+      expect(message?.deleted).toBe(true);
     });
   });
 });

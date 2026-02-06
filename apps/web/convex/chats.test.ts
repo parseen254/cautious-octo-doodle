@@ -2,40 +2,38 @@ import { convexTest } from "convex-test";
 import { expect, test, describe } from "vitest";
 import { api } from "./_generated/api";
 import schema from "./schema";
-import { TEST_USERS, TEST_CHATS } from "./testing/fixtures";
+import { TEST_USERS } from "./testing/fixtures";
 
-import * as chats from "./chats";
-import * as messages from "./messages";
-import * as users from "./users";
-
-const modules = { chats, messages, users };
+const modules = import.meta.glob("./**/*.ts");
 
 describe("Chats", () => {
-  describe("createDirect", () => {
+  describe("create - direct", () => {
     test("should create a direct chat between two users", async () => {
       const t = convexTest(schema, modules);
 
       // Setup users
-      const { aliceId, bobId } = await t.run(async (ctx) => {
-        const aliceId = await ctx.db.insert("users", {
+      const { bobId } = await t.run(async (ctx) => {
+        await ctx.db.insert("users", {
+          authId: TEST_USERS.alice.authId,
           email: TEST_USERS.alice.email,
           name: TEST_USERS.alice.name,
-          betterAuthUserId: TEST_USERS.alice.betterAuthUserId,
+          createdAt: TEST_USERS.alice.createdAt,
         });
 
         const bobId = await ctx.db.insert("users", {
+          authId: TEST_USERS.bob.authId,
           email: TEST_USERS.bob.email,
           name: TEST_USERS.bob.name,
-          betterAuthUserId: TEST_USERS.bob.betterAuthUserId,
+          createdAt: TEST_USERS.bob.createdAt,
         });
 
-        return { aliceId, bobId };
+        return { bobId };
       });
 
-      // Create direct chat
+      // Create direct chat using the unified create mutation
       const chatId = await t
-        .withIdentity({ subject: TEST_USERS.alice.betterAuthUserId })
-        .mutation(api.chats.createDirect, { otherUserId: bobId });
+        .withIdentity({ subject: TEST_USERS.alice.authId })
+        .mutation(api.chats.create, { type: "direct", memberIds: [bobId] });
 
       expect(chatId).toBeDefined();
 
@@ -51,67 +49,73 @@ describe("Chats", () => {
       const t = convexTest(schema, modules);
 
       // Setup users
-      const { aliceId, bobId } = await t.run(async (ctx) => {
-        const aliceId = await ctx.db.insert("users", {
+      const { bobId } = await t.run(async (ctx) => {
+        await ctx.db.insert("users", {
+          authId: TEST_USERS.alice.authId,
           email: TEST_USERS.alice.email,
           name: TEST_USERS.alice.name,
-          betterAuthUserId: TEST_USERS.alice.betterAuthUserId,
+          createdAt: TEST_USERS.alice.createdAt,
         });
 
         const bobId = await ctx.db.insert("users", {
+          authId: TEST_USERS.bob.authId,
           email: TEST_USERS.bob.email,
           name: TEST_USERS.bob.name,
-          betterAuthUserId: TEST_USERS.bob.betterAuthUserId,
+          createdAt: TEST_USERS.bob.createdAt,
         });
 
-        return { aliceId, bobId };
+        return { bobId };
       });
 
       // Create first direct chat
       const chatId1 = await t
-        .withIdentity({ subject: TEST_USERS.alice.betterAuthUserId })
-        .mutation(api.chats.createDirect, { otherUserId: bobId });
+        .withIdentity({ subject: TEST_USERS.alice.authId })
+        .mutation(api.chats.create, { type: "direct", memberIds: [bobId] });
 
       // Try to create second direct chat - should return same ID
       const chatId2 = await t
-        .withIdentity({ subject: TEST_USERS.alice.betterAuthUserId })
-        .mutation(api.chats.createDirect, { otherUserId: bobId });
+        .withIdentity({ subject: TEST_USERS.alice.authId })
+        .mutation(api.chats.create, { type: "direct", memberIds: [bobId] });
 
       expect(chatId1).toEqual(chatId2);
     });
   });
 
-  describe("createGroup", () => {
+  describe("create - group", () => {
     test("should create a group chat with members", async () => {
       const t = convexTest(schema, modules);
 
       // Setup users
       const { bobId, charlieId } = await t.run(async (ctx) => {
-        const aliceId = await ctx.db.insert("users", {
+        await ctx.db.insert("users", {
+          authId: TEST_USERS.alice.authId,
           email: TEST_USERS.alice.email,
           name: TEST_USERS.alice.name,
-          betterAuthUserId: TEST_USERS.alice.betterAuthUserId,
+          createdAt: TEST_USERS.alice.createdAt,
         });
 
         const bobId = await ctx.db.insert("users", {
+          authId: TEST_USERS.bob.authId,
           email: TEST_USERS.bob.email,
           name: TEST_USERS.bob.name,
-          betterAuthUserId: TEST_USERS.bob.betterAuthUserId,
+          createdAt: TEST_USERS.bob.createdAt,
         });
 
         const charlieId = await ctx.db.insert("users", {
+          authId: TEST_USERS.charlie.authId,
           email: TEST_USERS.charlie.email,
           name: TEST_USERS.charlie.name,
-          betterAuthUserId: TEST_USERS.charlie.betterAuthUserId,
+          createdAt: TEST_USERS.charlie.createdAt,
         });
 
-        return { aliceId, bobId, charlieId };
+        return { bobId, charlieId };
       });
 
       // Create group chat
       const chatId = await t
-        .withIdentity({ subject: TEST_USERS.alice.betterAuthUserId })
-        .mutation(api.chats.createGroup, {
+        .withIdentity({ subject: TEST_USERS.alice.authId })
+        .mutation(api.chats.create, {
+          type: "group",
           name: "Test Group",
           memberIds: [bobId, charlieId],
         });
@@ -125,7 +129,7 @@ describe("Chats", () => {
           .query("chat_members")
           .withIndex("by_chat", (q) => q.eq("chatId", chatId))
           .collect();
-        return [chat, members];
+        return [chat, members] as const;
       });
 
       expect(chat?.type).toBe("group");
@@ -134,26 +138,27 @@ describe("Chats", () => {
     });
   });
 
-  describe("createChannel", () => {
+  describe("create - channel", () => {
     test("should create a public channel", async () => {
       const t = convexTest(schema, modules);
 
       // Setup user
       await t.run(async (ctx) => {
         await ctx.db.insert("users", {
+          authId: TEST_USERS.alice.authId,
           email: TEST_USERS.alice.email,
           name: TEST_USERS.alice.name,
-          betterAuthUserId: TEST_USERS.alice.betterAuthUserId,
+          createdAt: TEST_USERS.alice.createdAt,
         });
       });
 
       // Create channel
       const chatId = await t
-        .withIdentity({ subject: TEST_USERS.alice.betterAuthUserId })
-        .mutation(api.chats.createChannel, {
+        .withIdentity({ subject: TEST_USERS.alice.authId })
+        .mutation(api.chats.create, {
+          type: "channel",
           name: "general",
           description: "General discussion",
-          isPrivate: false,
         });
 
       expect(chatId).toBeDefined();
@@ -165,32 +170,33 @@ describe("Chats", () => {
 
       expect(chat?.type).toBe("channel");
       expect(chat?.name).toBe("general");
-      expect(chat?.isPrivate).toBe(false);
     });
   });
 
-  describe("listUserChats", () => {
+  describe("list", () => {
     test("should list all chats for a user", async () => {
       const t = convexTest(schema, modules);
 
       // Setup: Create user with multiple chats
       await t.run(async (ctx) => {
         const aliceId = await ctx.db.insert("users", {
+          authId: TEST_USERS.alice.authId,
           email: TEST_USERS.alice.email,
           name: TEST_USERS.alice.name,
-          betterAuthUserId: TEST_USERS.alice.betterAuthUserId,
+          createdAt: TEST_USERS.alice.createdAt,
         });
 
         const bobId = await ctx.db.insert("users", {
+          authId: TEST_USERS.bob.authId,
           email: TEST_USERS.bob.email,
           name: TEST_USERS.bob.name,
-          betterAuthUserId: TEST_USERS.bob.betterAuthUserId,
+          createdAt: TEST_USERS.bob.createdAt,
         });
 
         // Create direct chat
         const directChatId = await ctx.db.insert("chats", {
           type: "direct",
-          createdBy: aliceId,
+          createdAt: Date.now(),
         });
 
         await ctx.db.insert("chat_members", {
@@ -211,7 +217,8 @@ describe("Chats", () => {
         const groupChatId = await ctx.db.insert("chats", {
           type: "group",
           name: "Test Group",
-          createdBy: aliceId,
+          ownerId: aliceId,
+          createdAt: Date.now(),
         });
 
         await ctx.db.insert("chat_members", {
@@ -224,10 +231,138 @@ describe("Chats", () => {
 
       // List chats
       const chats = await t
-        .withIdentity({ subject: TEST_USERS.alice.betterAuthUserId })
-        .query(api.chats.listUserChats, {});
+        .withIdentity({ subject: TEST_USERS.alice.authId })
+        .query(api.chats.list, {});
 
       expect(chats).toHaveLength(2);
+    });
+
+    test("should not list chats user is not a member of", async () => {
+      const t = convexTest(schema, modules);
+
+      // Setup: Create Alice's chat that Bob is not a member of
+      await t.run(async (ctx) => {
+        const aliceId = await ctx.db.insert("users", {
+          authId: TEST_USERS.alice.authId,
+          email: TEST_USERS.alice.email,
+          name: TEST_USERS.alice.name,
+          createdAt: TEST_USERS.alice.createdAt,
+        });
+
+        await ctx.db.insert("users", {
+          authId: TEST_USERS.bob.authId,
+          email: TEST_USERS.bob.email,
+          name: TEST_USERS.bob.name,
+          createdAt: TEST_USERS.bob.createdAt,
+        });
+
+        // Create group chat with only Alice
+        const groupChatId = await ctx.db.insert("chats", {
+          type: "group",
+          name: "Alice Only",
+          ownerId: aliceId,
+          createdAt: Date.now(),
+        });
+
+        await ctx.db.insert("chat_members", {
+          chatId: groupChatId,
+          userId: aliceId,
+          role: "admin",
+          joinedAt: Date.now(),
+        });
+      });
+
+      // Bob lists chats - should be empty
+      const chats = await t
+        .withIdentity({ subject: TEST_USERS.bob.authId })
+        .query(api.chats.list, {});
+
+      expect(chats).toHaveLength(0);
+    });
+  });
+
+  describe("get", () => {
+    test("should get a chat with members", async () => {
+      const t = convexTest(schema, modules);
+
+      // Setup
+      const { chatId } = await t.run(async (ctx) => {
+        const aliceId = await ctx.db.insert("users", {
+          authId: TEST_USERS.alice.authId,
+          email: TEST_USERS.alice.email,
+          name: TEST_USERS.alice.name,
+          createdAt: TEST_USERS.alice.createdAt,
+        });
+
+        const chatId = await ctx.db.insert("chats", {
+          type: "group",
+          name: "Test Group",
+          ownerId: aliceId,
+          createdAt: Date.now(),
+        });
+
+        await ctx.db.insert("chat_members", {
+          chatId,
+          userId: aliceId,
+          role: "admin",
+          joinedAt: Date.now(),
+        });
+
+        return { chatId };
+      });
+
+      // Get chat
+      const chat = await t
+        .withIdentity({ subject: TEST_USERS.alice.authId })
+        .query(api.chats.get, { chatId });
+
+      expect(chat).toBeDefined();
+      expect(chat?.name).toBe("Test Group");
+      expect(chat?.members).toHaveLength(1);
+    });
+
+    test("should reject non-members from getting chat", async () => {
+      const t = convexTest(schema, modules);
+
+      // Setup: Create Alice's chat
+      const { chatId } = await t.run(async (ctx) => {
+        const aliceId = await ctx.db.insert("users", {
+          authId: TEST_USERS.alice.authId,
+          email: TEST_USERS.alice.email,
+          name: TEST_USERS.alice.name,
+          createdAt: TEST_USERS.alice.createdAt,
+        });
+
+        await ctx.db.insert("users", {
+          authId: TEST_USERS.bob.authId,
+          email: TEST_USERS.bob.email,
+          name: TEST_USERS.bob.name,
+          createdAt: TEST_USERS.bob.createdAt,
+        });
+
+        const chatId = await ctx.db.insert("chats", {
+          type: "group",
+          name: "Alice Only",
+          ownerId: aliceId,
+          createdAt: Date.now(),
+        });
+
+        await ctx.db.insert("chat_members", {
+          chatId,
+          userId: aliceId,
+          role: "admin",
+          joinedAt: Date.now(),
+        });
+
+        return { chatId };
+      });
+
+      // Bob tries to get Alice's chat - should fail
+      await expect(
+        t
+          .withIdentity({ subject: TEST_USERS.bob.authId })
+          .query(api.chats.get, { chatId })
+      ).rejects.toThrow();
     });
   });
 
@@ -238,21 +373,24 @@ describe("Chats", () => {
       // Setup
       const { bobId, chatId } = await t.run(async (ctx) => {
         const aliceId = await ctx.db.insert("users", {
+          authId: TEST_USERS.alice.authId,
           email: TEST_USERS.alice.email,
           name: TEST_USERS.alice.name,
-          betterAuthUserId: TEST_USERS.alice.betterAuthUserId,
+          createdAt: TEST_USERS.alice.createdAt,
         });
 
         const bobId = await ctx.db.insert("users", {
+          authId: TEST_USERS.bob.authId,
           email: TEST_USERS.bob.email,
           name: TEST_USERS.bob.name,
-          betterAuthUserId: TEST_USERS.bob.betterAuthUserId,
+          createdAt: TEST_USERS.bob.createdAt,
         });
 
         const chatId = await ctx.db.insert("chats", {
           type: "group",
           name: "Test Group",
-          createdBy: aliceId,
+          ownerId: aliceId,
+          createdAt: Date.now(),
         });
 
         await ctx.db.insert("chat_members", {
@@ -265,9 +403,9 @@ describe("Chats", () => {
         return { bobId, chatId };
       });
 
-      // Add member
+      // Alice adds Bob
       await t
-        .withIdentity({ subject: TEST_USERS.alice.betterAuthUserId })
+        .withIdentity({ subject: TEST_USERS.alice.authId })
         .mutation(api.chats.addMember, { chatId, userId: bobId, role: "member" });
 
       // Verify
@@ -280,6 +418,66 @@ describe("Chats", () => {
 
       expect(members).toHaveLength(2);
     });
+
+    test("should reject non-admins from adding members", async () => {
+      const t = convexTest(schema, modules);
+
+      // Setup
+      const { charlieId, chatId } = await t.run(async (ctx) => {
+        const aliceId = await ctx.db.insert("users", {
+          authId: TEST_USERS.alice.authId,
+          email: TEST_USERS.alice.email,
+          name: TEST_USERS.alice.name,
+          createdAt: TEST_USERS.alice.createdAt,
+        });
+
+        const bobId = await ctx.db.insert("users", {
+          authId: TEST_USERS.bob.authId,
+          email: TEST_USERS.bob.email,
+          name: TEST_USERS.bob.name,
+          createdAt: TEST_USERS.bob.createdAt,
+        });
+
+        const charlieId = await ctx.db.insert("users", {
+          authId: TEST_USERS.charlie.authId,
+          email: TEST_USERS.charlie.email,
+          name: TEST_USERS.charlie.name,
+          createdAt: TEST_USERS.charlie.createdAt,
+        });
+
+        const chatId = await ctx.db.insert("chats", {
+          type: "group",
+          name: "Test Group",
+          ownerId: aliceId,
+          createdAt: Date.now(),
+        });
+
+        // Alice is admin
+        await ctx.db.insert("chat_members", {
+          chatId,
+          userId: aliceId,
+          role: "admin",
+          joinedAt: Date.now(),
+        });
+
+        // Bob is just a member
+        await ctx.db.insert("chat_members", {
+          chatId,
+          userId: bobId,
+          role: "member",
+          joinedAt: Date.now(),
+        });
+
+        return { charlieId, chatId };
+      });
+
+      // Bob (non-admin) tries to add Charlie - should fail
+      await expect(
+        t
+          .withIdentity({ subject: TEST_USERS.bob.authId })
+          .mutation(api.chats.addMember, { chatId, userId: charlieId, role: "member" })
+      ).rejects.toThrow();
+    });
   });
 
   describe("removeMember", () => {
@@ -287,23 +485,26 @@ describe("Chats", () => {
       const t = convexTest(schema, modules);
 
       // Setup
-      const { bobId, chatId, bobMemberId } = await t.run(async (ctx) => {
+      const { bobId, chatId } = await t.run(async (ctx) => {
         const aliceId = await ctx.db.insert("users", {
+          authId: TEST_USERS.alice.authId,
           email: TEST_USERS.alice.email,
           name: TEST_USERS.alice.name,
-          betterAuthUserId: TEST_USERS.alice.betterAuthUserId,
+          createdAt: TEST_USERS.alice.createdAt,
         });
 
         const bobId = await ctx.db.insert("users", {
+          authId: TEST_USERS.bob.authId,
           email: TEST_USERS.bob.email,
           name: TEST_USERS.bob.name,
-          betterAuthUserId: TEST_USERS.bob.betterAuthUserId,
+          createdAt: TEST_USERS.bob.createdAt,
         });
 
         const chatId = await ctx.db.insert("chats", {
           type: "group",
           name: "Test Group",
-          createdBy: aliceId,
+          ownerId: aliceId,
+          createdAt: Date.now(),
         });
 
         await ctx.db.insert("chat_members", {
@@ -313,19 +514,78 @@ describe("Chats", () => {
           joinedAt: Date.now(),
         });
 
-        const bobMemberId = await ctx.db.insert("chat_members", {
+        await ctx.db.insert("chat_members", {
           chatId,
           userId: bobId,
           role: "member",
           joinedAt: Date.now(),
         });
 
-        return { bobId, chatId, bobMemberId };
+        return { bobId, chatId };
       });
 
-      // Remove member
+      // Alice removes Bob
       await t
-        .withIdentity({ subject: TEST_USERS.alice.betterAuthUserId })
+        .withIdentity({ subject: TEST_USERS.alice.authId })
+        .mutation(api.chats.removeMember, { chatId, userId: bobId });
+
+      // Verify
+      const members = await t.run(async (ctx) => {
+        return await ctx.db
+          .query("chat_members")
+          .withIndex("by_chat", (q) => q.eq("chatId", chatId))
+          .collect();
+      });
+
+      expect(members).toHaveLength(1);
+    });
+
+    test("should allow user to remove themselves", async () => {
+      const t = convexTest(schema, modules);
+
+      // Setup
+      const { bobId, chatId } = await t.run(async (ctx) => {
+        const aliceId = await ctx.db.insert("users", {
+          authId: TEST_USERS.alice.authId,
+          email: TEST_USERS.alice.email,
+          name: TEST_USERS.alice.name,
+          createdAt: TEST_USERS.alice.createdAt,
+        });
+
+        const bobId = await ctx.db.insert("users", {
+          authId: TEST_USERS.bob.authId,
+          email: TEST_USERS.bob.email,
+          name: TEST_USERS.bob.name,
+          createdAt: TEST_USERS.bob.createdAt,
+        });
+
+        const chatId = await ctx.db.insert("chats", {
+          type: "group",
+          name: "Test Group",
+          ownerId: aliceId,
+          createdAt: Date.now(),
+        });
+
+        await ctx.db.insert("chat_members", {
+          chatId,
+          userId: aliceId,
+          role: "admin",
+          joinedAt: Date.now(),
+        });
+
+        await ctx.db.insert("chat_members", {
+          chatId,
+          userId: bobId,
+          role: "member",
+          joinedAt: Date.now(),
+        });
+
+        return { bobId, chatId };
+      });
+
+      // Bob removes himself
+      await t
+        .withIdentity({ subject: TEST_USERS.bob.authId })
         .mutation(api.chats.removeMember, { chatId, userId: bobId });
 
       // Verify

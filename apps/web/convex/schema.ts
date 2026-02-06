@@ -7,8 +7,11 @@ import { v } from "convex/values";
  * Tables:
  * - users: User profiles linked to auth
  * - chats: Chat rooms (direct, group, channel)
- * - messages: Messages within chats
+ * - messages: Messages within chats (with E2EE support)
  * - chat_members: Membership and roles in chats
+ * - identity_keys: Long-term identity keys for E2EE (Signal-style)
+ * - prekeys: One-time pre-keys for session establishment
+ * - sessions: E2EE sessions between users
  */
 export default defineSchema({
   /**
@@ -25,9 +28,105 @@ export default defineSchema({
     image: v.optional(v.string()),
     /** Account creation timestamp */
     createdAt: v.number(),
+    /** Whether user has completed E2EE key setup */
+    keysInitialized: v.optional(v.boolean()),
   })
     .index("by_authId", ["authId"])
     .index("by_email", ["email"]),
+
+  /**
+   * Identity keys - Long-term X25519 identity key pairs for E2EE
+   * Public keys are shared; private keys encrypted with user passphrase
+   */
+  identity_keys: defineTable({
+    /** Owner user ID */
+    userId: v.id("users"),
+    /** Device identifier (supports multi-device) */
+    deviceId: v.string(),
+    /** Public identity key (base64) */
+    publicKey: v.string(),
+    /** Encrypted private identity key (base64, encrypted with user key) */
+    encryptedPrivateKey: v.string(),
+    /** Nonce used for private key encryption */
+    nonce: v.string(),
+    /** Salt for key derivation */
+    salt: v.string(),
+    /** Registration timestamp */
+    createdAt: v.number(),
+    /** Whether this is the primary device */
+    isPrimary: v.optional(v.boolean()),
+  })
+    .index("by_user", ["userId"])
+    .index("by_user_device", ["userId", "deviceId"]),
+
+  /**
+   * Pre-keys - One-time keys for session establishment (Signal X3DH-style)
+   */
+  prekeys: defineTable({
+    /** Owner user ID */
+    userId: v.id("users"),
+    /** Device identifier */
+    deviceId: v.string(),
+    /** Pre-key ID (for identification) */
+    keyId: v.number(),
+    /** Public pre-key (base64) */
+    publicKey: v.string(),
+    /** Encrypted private pre-key */
+    encryptedPrivateKey: v.string(),
+    /** Whether this key has been used */
+    used: v.optional(v.boolean()),
+    /** Creation timestamp */
+    createdAt: v.number(),
+  })
+    .index("by_user", ["userId"])
+    .index("by_user_device", ["userId", "deviceId"])
+    .index("by_user_available", ["userId", "used"]),
+
+  /**
+   * Signed pre-keys - Medium-term keys signed by identity key
+   */
+  signed_prekeys: defineTable({
+    /** Owner user ID */
+    userId: v.id("users"),
+    /** Device identifier */
+    deviceId: v.string(),
+    /** Signed pre-key ID */
+    keyId: v.number(),
+    /** Public signed pre-key (base64) */
+    publicKey: v.string(),
+    /** Encrypted private signed pre-key */
+    encryptedPrivateKey: v.string(),
+    /** Signature by identity key */
+    signature: v.string(),
+    /** Creation timestamp */
+    createdAt: v.number(),
+    /** Expiration timestamp */
+    expiresAt: v.optional(v.number()),
+  })
+    .index("by_user", ["userId"])
+    .index("by_user_device", ["userId", "deviceId"]),
+
+  /**
+   * E2EE Sessions - Established encrypted sessions between users
+   */
+  sessions: defineTable({
+    /** Local user ID */
+    localUserId: v.id("users"),
+    /** Local device ID */
+    localDeviceId: v.string(),
+    /** Remote user ID */
+    remoteUserId: v.id("users"),
+    /** Remote device ID */
+    remoteDeviceId: v.string(),
+    /** Encrypted session state (Double Ratchet state) */
+    encryptedState: v.string(),
+    /** Session creation timestamp */
+    createdAt: v.number(),
+    /** Last activity timestamp */
+    lastActivityAt: v.number(),
+  })
+    .index("by_local_user", ["localUserId"])
+    .index("by_pair", ["localUserId", "localDeviceId", "remoteUserId", "remoteDeviceId"]),
 
   /**
    * Chat rooms - supports direct messages, groups, and channels
@@ -49,20 +148,34 @@ export default defineSchema({
     createdAt: v.number(),
     /** Last message timestamp (for sorting) */
     lastMessageAt: v.optional(v.number()),
+    /** Whether E2EE is enabled for this chat */
+    encrypted: v.optional(v.boolean()),
   })
     .index("by_type", ["type"])
     .index("by_lastMessage", ["lastMessageAt"]),
 
   /**
-   * Messages within chats
+   * Messages within chats - supports both plaintext and E2EE
    */
   messages: defineTable({
     /** Parent chat */
     chatId: v.id("chats"),
     /** Sender user */
     senderId: v.id("users"),
-    /** Text content (for text messages) */
+    /** Sender device ID (for E2EE) */
+    senderDeviceId: v.optional(v.string()),
+    /** Text content (for plaintext messages) */
     content: v.optional(v.string()),
+    /** Encrypted content (base64, for E2EE messages) */
+    encryptedContent: v.optional(v.string()),
+    /** Encryption nonce (base64) */
+    encryptionNonce: v.optional(v.string()),
+    /** Per-recipient encrypted keys (for group E2EE) */
+    recipientKeys: v.optional(v.array(v.object({
+      userId: v.id("users"),
+      deviceId: v.string(),
+      encryptedKey: v.string(),
+    }))),
     /** Content type */
     contentType: v.union(
       v.literal("text"),

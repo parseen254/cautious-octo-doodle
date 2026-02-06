@@ -2,14 +2,35 @@ import {
   HeadContent,
   Outlet,
   Scripts,
-  ScrollRestoration,
-  createRootRoute,
+  createRootRouteWithContext,
+  useRouteContext,
 } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { ConvexClientProvider } from "~/lib/convex";
+import { createServerFn } from "@tanstack/react-start";
+import { ConvexBetterAuthProvider } from "@convex-dev/better-auth/react";
+import type { ConvexQueryClient } from "@convex-dev/react-query";
+import type { QueryClient } from "@tanstack/react-query";
+import { authClient } from "~/lib/auth-client";
+import { getToken } from "~/lib/auth-server";
 import "~/styles/globals.css";
 
-export const Route = createRootRoute({
+/**
+ * Server function to fetch the auth token from cookies
+ * This runs on the server and returns the JWT token
+ * @see https://labs.convex.dev/better-auth/framework-guides/tanstack-start
+ */
+const getAuth = createServerFn({ method: "GET" }).handler(async () => {
+  return await getToken();
+});
+
+/**
+ * Root route with context for SSR query integration
+ * Uses createRootRouteWithContext to receive queryClient and convexQueryClient
+ */
+export const Route = createRootRouteWithContext<{
+  queryClient: QueryClient;
+  convexQueryClient: ConvexQueryClient;
+}>()({
   head: () => ({
     meta: [
       { charSet: "utf-8" },
@@ -17,16 +38,40 @@ export const Route = createRootRoute({
       { title: "TanStack + Convex Chat" },
     ],
   }),
+  /**
+   * Fetch auth token before loading any route
+   * Sets auth on serverHttpClient for SSR authenticated queries
+   */
+  beforeLoad: async (ctx) => {
+    const token = await getAuth();
+
+    // Set auth token on server HTTP client for SSR queries
+    if (token) {
+      ctx.context.convexQueryClient.serverHttpClient?.setAuth(token);
+    }
+
+    return {
+      isAuthenticated: !!token,
+      token,
+    };
+  },
   component: RootComponent,
 });
 
 function RootComponent() {
+  // Get context with queryClient and convexQueryClient from router
+  const context = useRouteContext({ from: Route.id });
+
   return (
-    <RootDocument>
-      <ConvexClientProvider>
+    <ConvexBetterAuthProvider
+      client={context.convexQueryClient.convexClient}
+      authClient={authClient}
+      initialToken={context.token}
+    >
+      <RootDocument>
         <Outlet />
-      </ConvexClientProvider>
-    </RootDocument>
+      </RootDocument>
+    </ConvexBetterAuthProvider>
   );
 }
 
@@ -38,7 +83,6 @@ function RootDocument({ children }: { children: ReactNode }) {
       </head>
       <body>
         {children}
-        <ScrollRestoration />
         <Scripts />
       </body>
     </html>

@@ -4,23 +4,70 @@
 
 @layer base {
   :root {
+    /* Signal-inspired light theme */
     --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 222.2 84% 4.9%;
+    --foreground: 210 10% 12%;
+    --card: 0 0% 100%;
+    --card-foreground: 210 10% 12%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 210 10% 12%;
+    --primary: 213 97% 40%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 210 20% 96%;
+    --secondary-foreground: 210 10% 12%;
+    --muted: 210 20% 96%;
+    --muted-foreground: 210 10% 46%;
+    --accent: 213 97% 95%;
+    --accent-foreground: 213 97% 40%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 210 20% 90%;
+    --input: 210 20% 90%;
+    --ring: 213 97% 40%;
+    --radius: 0.75rem;
+    
+    /* Signal colors */
+    --signal-blue: 213 97% 40%;
+    --signal-blue-light: 213 97% 95%;
+    --signal-green: 142 71% 45%;
+    --signal-gray: 210 10% 46%;
+    --chat-bubble-out: 213 97% 95%;
+    --chat-bubble-in: 210 20% 96%;
+    --verified: 142 71% 45%;
+    --unverified: 38 92% 50%;
   }
 
   .dark {
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 212.7 26.8% 83.9%;
+    /* Signal-inspired dark theme */
+    --background: 220 13% 10%;
+    --foreground: 0 0% 95%;
+    --card: 220 13% 14%;
+    --card-foreground: 0 0% 95%;
+    --popover: 220 13% 14%;
+    --popover-foreground: 0 0% 95%;
+    --primary: 213 97% 55%;
+    --primary-foreground: 220 13% 10%;
+    --secondary: 220 13% 18%;
+    --secondary-foreground: 0 0% 90%;
+    --muted: 220 13% 18%;
+    --muted-foreground: 210 10% 60%;
+    --accent: 213 97% 20%;
+    --accent-foreground: 213 97% 70%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 220 13% 20%;
+    --input: 220 13% 20%;
+    --ring: 213 97% 55%;
+    
+    /* Signal dark colors */
+    --signal-blue: 213 97% 55%;
+    --signal-blue-light: 213 97% 20%;
+    --signal-green: 142 71% 45%;
+    --signal-gray: 210 10% 60%;
+    --chat-bubble-out: 213 97% 25%;
+    --chat-bubble-in: 220 13% 18%;
+    --verified: 142 71% 45%;
+    --unverified: 38 92% 50%;
   }
 }
 
@@ -29,7 +76,130 @@
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground antialiased;
     font-feature-settings: "rlig" 1, "calt" 1;
+  }
+}
+
+@layer components {
+  /* Signal-style chat bubble */
+  .chat-bubble {
+    @apply relative rounded-2xl px-4 py-2 max-w-[75%] break-words;
+  }
+  
+  .chat-bubble-out {
+    @apply bg-[hsl(var(--chat-bubble-out))] text-foreground rounded-br-sm ml-auto;
+  }
+  
+  .chat-bubble-in {
+    @apply bg-[hsl(var(--chat-bubble-in))] text-foreground rounded-bl-sm mr-auto;
+  }
+  
+  /* Message timestamp */
+  .message-time {
+    @apply text-[10px] text-muted-foreground mt-1;
+  }
+  
+  /* Avatar */
+  .avatar {
+    @apply w-10 h-10 rounded-full flex items-center justify-center font-semibold text-sm;
+  }
+  
+  .avatar-blue {
+    @apply bg-[hsl(var(--signal-blue))] text-white;
+  }
+  
+  /* Verified badge */
+  .verified-badge {
+    @apply w-4 h-4 rounded-full bg-[hsl(var(--verified))] flex items-center justify-center;
+  }
+  
+  /* Unverified badge */
+  .unverified-badge {
+    @apply w-4 h-4 rounded-full bg-[hsl(var(--unverified))] flex items-center justify-center;
+  }
+  
+  /* Chat list item */
+  .chat-list-item {
+    @apply flex items-center gap-3 p-3 hover:bg-secondary/50 cursor-pointer transition-colors;
+  }
+  
+  .chat-list-item.active {
+    @apply bg-accent;
+  }
+  
+  /* Input field */
+  .input-signal {
+    @apply w-full rounded-full border border-input bg-background px-4 py-2 text-sm;
+    @apply focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent;
+    @apply placeholder:text-muted-foreground;
+  }
+  
+  /* Button styles */
+  .btn-primary {
+    @apply inline-flex items-center justify-center rounded-full px-6 py-2;
+    @apply bg-[hsl(var(--signal-blue))] text-white font-medium;
+    @apply hover:bg-[hsl(var(--signal-blue)/.9)] transition-colors;
+    @apply focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2;
+    @apply disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  
+  .btn-secondary {
+    @apply inline-flex items-center justify-center rounded-full px-6 py-2;
+    @apply bg-secondary text-secondary-foreground font-medium;
+    @apply hover:bg-secondary/80 transition-colors;
+    @apply focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2;
+  }
+  
+  .btn-danger {
+    @apply inline-flex items-center justify-center rounded-full px-6 py-2;
+    @apply bg-destructive text-destructive-foreground font-medium;
+    @apply hover:bg-destructive/90 transition-colors;
+    @apply focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2;
+  }
+  
+  .btn-ghost {
+    @apply inline-flex items-center justify-center rounded-full px-4 py-2;
+    @apply text-foreground font-medium;
+    @apply hover:bg-secondary transition-colors;
+    @apply focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2;
+  }
+  
+  .btn-icon {
+    @apply inline-flex items-center justify-center rounded-full w-10 h-10;
+    @apply text-muted-foreground hover:bg-secondary hover:text-foreground;
+    @apply transition-colors focus:outline-none;
+  }
+  
+  /* Card */
+  .card {
+    @apply rounded-xl bg-card text-card-foreground shadow-sm border;
+  }
+  
+  /* Dialog/Modal */
+  .dialog-overlay {
+    @apply fixed inset-0 z-50 bg-black/60 backdrop-blur-sm;
+  }
+  
+  .dialog-content {
+    @apply fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2;
+    @apply w-full max-w-md rounded-2xl bg-card p-6 shadow-xl;
+  }
+  
+  /* Encryption indicator */
+  .encryption-badge {
+    @apply inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full;
+    @apply bg-[hsl(var(--verified)/.15)] text-[hsl(var(--verified))];
+  }
+}
+
+@layer utilities {
+  /* Hide scrollbar but allow scrolling */
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
   }
 }

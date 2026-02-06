@@ -1,14 +1,20 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
+import { useSession } from "~/lib/auth-client";
 
 export const Route = createFileRoute("/")({
   component: HomePage,
 });
 
 function HomePage() {
-  // Example query - will be replaced with real data
-  const chats = useQuery(api.chats.list);
+  const { data: session, isPending: isSessionLoading } = useSession();
+  
+  // Only fetch chats if user is authenticated
+  const chats = useQuery(
+    api.chats.list,
+    session?.user ? {} : "skip"
+  );
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -34,26 +40,45 @@ function HomePage() {
           </ul>
 
           <div className="mt-6">
-            <p className="text-sm text-gray-500">
-              {chats === undefined
-                ? "Loading chats..."
-                : `You have ${chats.length} chat(s)`}
-            </p>
+            {isSessionLoading ? (
+              <p className="text-sm text-gray-500">Loading session...</p>
+            ) : session?.user ? (
+              <p className="text-sm text-gray-500">
+                {chats === undefined
+                  ? "Loading chats..."
+                  : `You have ${chats.length} chat(s)`}
+              </p>
+            ) : (
+              <p className="text-sm text-gray-500">
+                Sign in to view your chats
+              </p>
+            )}
           </div>
 
           <div className="mt-6 flex gap-4">
-            <a
-              href="/auth/login"
-              className="rounded-md bg-primary-600 px-4 py-2 text-white hover:bg-primary-700"
-            >
-              Sign In
-            </a>
-            <a
-              href="/auth/signup"
-              className="rounded-md border border-gray-300 px-4 py-2 text-gray-700 hover:bg-gray-50"
-            >
-              Sign Up
-            </a>
+            {session?.user ? (
+              <a
+                href="/chat"
+                className="rounded-md bg-primary-600 px-4 py-2 text-white hover:bg-primary-700"
+              >
+                Go to Chat
+              </a>
+            ) : (
+              <>
+                <a
+                  href="/auth/login"
+                  className="rounded-md bg-primary-600 px-4 py-2 text-white hover:bg-primary-700"
+                >
+                  Sign In
+                </a>
+                <a
+                  href="/auth/signup"
+                  className="rounded-md border border-gray-300 px-4 py-2 text-gray-700 hover:bg-gray-50"
+                >
+                  Sign Up
+                </a>
+              </>
+            )}
           </div>
         </div>
       </main>

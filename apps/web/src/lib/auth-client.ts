@@ -1,5 +1,6 @@
 import { createAuthClient } from "better-auth/react";
 import { convexClient } from "@convex-dev/better-auth/client/plugins";
+// import { twoFactorClient } from "better-auth/client/plugins"; // Uncomment when ready for 2FA
 
 const siteUrl = import.meta.env.VITE_SITE_URL || "http://localhost:3000";
 
@@ -9,7 +10,10 @@ const siteUrl = import.meta.env.VITE_SITE_URL || "http://localhost:3000";
  */
 export const authClient = createAuthClient({
   baseURL: siteUrl,
-  plugins: [convexClient()],
+  plugins: [
+    convexClient(),
+    // twoFactorClient(), // Uncomment when ready for 2FA
+  ],
 });
 
 // Export commonly used hooks and methods
@@ -19,4 +23,5 @@ export const {
   signUp,
   signOut,
   getSession,
+  // twoFactor, // Uncomment when ready for 2FA
 } = authClient;
